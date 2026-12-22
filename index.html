@@ -1,0 +1,1783 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f766e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>スキルボックス</title>
+  <!-- MTML/テンプレート分離用コメント: 変数・ブロックは state / render* 関数群に集約 -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #f4f7f6;
+      --surface: #ffffff;
+      --surface-2: #eef4f2;
+      --text: #132220;
+      --muted: #586b67;
+      --primary: #0f766e;
+      --primary-dark: #115e59;
+      --accent: #d97706;
+      --danger: #dc2626;
+      --danger-bg: #fef2f2;
+      --success: #15803d;
+      --success-bg: #f0fdf4;
+      --border: #d7e2df;
+      --radius: 14px;
+      --shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
+      overflow-x: hidden;
+    }
+
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .app-title { font-size: 1.15rem; font-weight: 800; margin: 0; letter-spacing: 0.02em; color: var(--primary-dark); }
+    .app-sub { font-size: 0.72rem; color: var(--muted); }
+    .header-actions { display: flex; gap: 6px; }
+
+    .main {
+      padding: 14px 14px 92px;
+      max-width: 780px;
+      margin: 0 auto;
+    }
+
+    .view { display: none; }
+    .view.active { display: block; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      margin-bottom: 12px;
+      box-shadow: var(--shadow);
+    }
+    .card-title { font-size: 1rem; font-weight: 700; margin: 0 0 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+    .small { font-size: 0.78rem; }
+
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    @media (max-width: 520px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    label { display: block; font-size: 0.82rem; font-weight: 600; margin-bottom: 4px; color: var(--text); }
+    input, select, textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 0.95rem;
+      background: #fff;
+      color: var(--text);
+      font-family: inherit;
+    }
+    textarea { min-height: 78px; resize: vertical; }
+    .field { margin-bottom: 10px; }
+
+    button {
+      border: 1px solid transparent;
+      border-radius: 10px;
+      padding: 10px 14px;
+      min-height: 42px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      cursor: pointer;
+      background: var(--surface-2);
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    button:active { transform: scale(0.98); }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-danger { background: var(--danger-bg); color: var(--danger); border-color: #fecaca; }
+    .btn-success { background: var(--success-bg); color: var(--success); border-color: #bbf7d0; }
+    .btn-ghost { background: transparent; border-color: var(--border); }
+    .btn-sm { min-height: 34px; padding: 6px 10px; font-size: 0.8rem; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      background: var(--surface-2);
+      color: var(--primary-dark);
+    }
+    .badge-overdue {
+      background: var(--danger-bg);
+      color: var(--danger);
+      border: 1px solid #fecaca;
+    }
+    .badge-done {
+      background: var(--success-bg);
+      color: var(--success);
+      border: 1px solid #bbf7d0;
+    }
+
+    .progress-bar {
+      height: 10px;
+      background: #e2ece9;
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 6px 0;
+    }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--primary), #14b8a6);
+      transition: width 0.25s ease;
+    }
+
+    .list-item {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 8px;
+      background: #fff;
+    }
+    .selector-item {
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .selector-item.active {
+      border-color: var(--primary);
+      background: var(--surface-2);
+      box-shadow: 0 0 0 2px rgba(15, 118, 110, 0.14);
+    }
+    .list-item-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .list-item-title { font-weight: 700; font-size: 0.98rem; }
+
+    .quick-tap-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .quick-tap-btn {
+      flex-direction: column;
+      align-items: flex-start;
+      text-align: left;
+      padding: 12px;
+      background: var(--surface-2);
+      border: 1px solid #c9dcd7;
+    }
+
+    .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+    .chip {
+      padding: 7px 12px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--muted);
+      min-height: 36px;
+    }
+    .chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    .content-row-box {
+      border: 1px dashed #b9ccc7;
+      border-radius: 10px;
+      padding: 10px;
+      margin-bottom: 8px;
+      background: #fafcfc;
+    }
+
+    .coach-box {
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      color: #78350f;
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 0.88rem;
+      margin-bottom: 10px;
+    }
+
+    .readonly-box {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+    }
+
+    .chart-wrap {
+      position: relative;
+      height: 220px;
+      margin-bottom: 12px;
+    }
+    .chart-wrap-radar {
+      position: relative;
+      height: 260px;
+      margin-bottom: 8px;
+    }
+    canvas.fallback-canvas {
+      width: 100%;
+      height: 220px;
+      display: block;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #fff;
+    }
+
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 40;
+      background: #fff;
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    .nav-btn {
+      border: none;
+      border-radius: 0;
+      background: transparent;
+      color: var(--muted);
+      flex-direction: column;
+      gap: 2px;
+      padding: 8px 4px;
+      min-height: 58px;
+      font-size: 0.7rem;
+      font-weight: 700;
+    }
+    .nav-btn.active { color: var(--primary-dark); background: var(--surface-2); }
+
+    .toast {
+      position: fixed;
+      bottom: 74px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #132220;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.2s ease;
+      z-index: 60;
+      white-space: nowrap;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    dialog {
+      border: none;
+      border-radius: 16px;
+      padding: 16px;
+      max-width: 520px;
+      width: calc(100% - 24px);
+      box-shadow: 0 18px 45px rgba(0,0,0,0.22);
+    }
+    dialog::backdrop { background: rgba(15, 23, 42, 0.45); }
+    .checkbox-list { max-height: 160px; overflow-y: auto; border: 1px solid var(--border); border-radius: 10px; padding: 8px; }
+    .checkbox-label { display: flex; align-items: center; gap: 8px; font-weight: 500; margin-bottom: 6px; }
+    .checkbox-label input { width: auto; }
+  </style>
+</head>
+<body>
+  <header class="app-header">
+    <div>
+      <h1 class="app-title">スキルボックス</h1>
+      <div class="app-sub" id="headerMeta">習得管理・実践コーチング</div>
+    </div>
+    <div class="header-actions">
+      <button class="btn-ghost btn-sm" id="btnDataMenu" type="button">データ</button>
+    </div>
+  </header>
+
+  <main class="main">
+    <!-- 1. スキル登録・管理 -->
+    <section class="view active" id="view-skills">
+      <div class="card">
+        <div class="card-title">
+          <span>スキル登録・編集</span>
+          <button class="btn-ghost btn-sm" id="btnOpenCategoryModal" type="button">分類管理</button>
+        </div>
+        <form id="skillForm">
+          <input type="hidden" id="skillId" />
+          <div class="grid-2">
+            <div class="field">
+              <label for="skillCategoryId">スキル分類</label>
+              <select id="skillCategoryId"></select>
+            </div>
+            <div class="field">
+              <label for="skillName">スキル名 *</label>
+              <input id="skillName" required placeholder="例：SQLインデックス設計" />
+            </div>
+          </div>
+          <div class="field">
+            <label for="skillEvidence">スキルのエビデンス</label>
+            <input id="skillEvidence" placeholder="例：書籍『達人に学ぶDB設計』、公式ドキュメントURL" />
+          </div>
+          <div class="field">
+            <label for="skillContent">スキル内容</label>
+            <textarea id="skillContent" placeholder="要点・チェックポイント・前提条件"></textarea>
+          </div>
+          <div class="row">
+            <button class="btn-primary" type="submit" id="skillSubmitBtn">スキルを保存</button>
+            <button class="btn-ghost" type="button" id="skillResetBtn">クリア</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="card-title">登録済みスキル一覧</div>
+        <div class="grid-2" style="margin-bottom:10px;">
+          <input id="skillSearch" placeholder="キーワード検索..." />
+          <select id="skillFilterCategory"></select>
+        </div>
+        <div id="skillList"></div>
+      </div>
+    </section>
+
+    <!-- 2. スキルトレーニング登録・管理 -->
+    <section class="view" id="view-trainings">
+      <div class="card">
+        <div class="card-title">スキルトレーニング登録・編集</div>
+        <form id="trainingForm">
+          <input type="hidden" id="trainingId" />
+          <div class="field">
+            <label for="trainingSkillId">対象スキル *</label>
+            <select id="trainingSkillId" required></select>
+          </div>
+          <div class="field">
+            <label for="trainingName">トレーニング名 *</label>
+            <input id="trainingName" required placeholder="例：実行計画の読み解き反復" />
+          </div>
+          <div class="field">
+            <label for="trainingPurpose">目的</label>
+            <input id="trainingPurpose" placeholder="例：遅いクエリの原因を3分以内に特定する" />
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label for="trainingKpiTarget">KPI目標値（100%超で完了） *</label>
+              <input id="trainingKpiTarget" type="number" min="1" step="any" required placeholder="例：100" />
+            </div>
+            <div class="field">
+              <label for="trainingKpiUnit">KPI単位</label>
+              <input id="trainingKpiUnit" placeholder="例：pt / 問 / 回" value="pt" />
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label for="trainingStartDate">開始日 *</label>
+              <input id="trainingStartDate" type="date" required />
+            </div>
+            <div class="field">
+              <label for="trainingEndDate">終了日 *</label>
+              <input id="trainingEndDate" type="date" required />
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="row" style="justify-content:space-between; margin-bottom:6px;">
+              <label style="margin:0;">トレーニング内容（任意・複数可／1回あたりKPIポイント）</label>
+              <button class="btn-ghost btn-sm" type="button" id="btnAddContentRow">+ 内容追加</button>
+            </div>
+            <div id="trainingContentsEditor"></div>
+          </div>
+
+          <div class="field">
+            <label>関連スキルトレーニング（任意・複数選択可）</label>
+            <div class="checkbox-list" id="relatedTrainingsEditor"></div>
+          </div>
+
+          <div class="row">
+            <button class="btn-primary" type="submit">トレーニングを保存</button>
+            <button class="btn-ghost" type="button" id="trainingResetBtn">クリア</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="card-title">トレーニング一覧</div>
+        <div id="trainingList"></div>
+      </div>
+    </section>
+
+    <!-- 3. トレーニング記録 -->
+    <section class="view" id="view-logs">
+      <div class="card">
+        <div class="card-title">期間フィルタ</div>
+        <div class="chips" id="logFilterChips">
+          <button class="chip active" data-filter="active" type="button">期間中のみ</button>
+          <button class="chip" data-filter="overdue" type="button">超過中のみ</button>
+          <button class="chip" data-filter="completed" type="button">完了済み</button>
+          <button class="chip" data-filter="all" type="button">すべて</button>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label for="logDate">実施日</label>
+            <input id="logDate" type="date" />
+          </div>
+          <div class="field">
+            <label for="logTime">実施時刻</label>
+            <input id="logTime" type="time" />
+          </div>
+        </div>
+        <div class="muted small">対象トレーニングを選び、内容ボタンをタップすると即記録されます。</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">ワンタップ実施記録</div>
+        <div id="quickRecordList"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">記録履歴（編集・削除）</div>
+        <div id="logHistoryList"></div>
+      </div>
+    </section>
+
+    <!-- 4. 分析画面 -->
+    <section class="view" id="view-analytics">
+      <div class="card">
+        <div class="card-title">
+          <span>トレーニング選択一覧</span>
+          <span class="small muted" id="analyticsCount">0件</span>
+        </div>
+        <div class="grid-2" style="margin-bottom:10px;">
+          <div class="field" style="margin-bottom:0;">
+            <label for="analyticsCategoryFilter">区分（スキル分類）で絞込</label>
+            <select id="analyticsCategoryFilter"></select>
+          </div>
+          <div class="field" style="margin-bottom:0;">
+            <label for="analyticsStatusFilter">状態で絞込</label>
+            <select id="analyticsStatusFilter">
+              <option value="all">すべて</option>
+              <option value="active">期間中</option>
+              <option value="overdue">超過</option>
+              <option value="completed">完了</option>
+            </select>
+          </div>
+        </div>
+        <div id="analyticsSelectorList"></div>
+      </div>
+
+      <div class="card" id="analyticsDetailCard">
+        <div class="card-title">
+          <span id="analyticsTitle">分析を表示するトレーニングを選択</span>
+          <span class="badge" id="analyticsBadge">-</span>
+        </div>
+        <div class="coach-box" id="analyticsCoach">コーチコメント：トレーニングを選択するとペースと偏りを診断します。</div>
+        <div class="muted small" id="analyticsSummary"></div>
+
+        <div class="field" style="margin-top:10px;">
+          <div class="small" style="font-weight:700;">1. KPI達成率</div>
+          <div class="chart-wrap"><canvas id="chartRate"></canvas></div>
+        </div>
+        <div class="field">
+          <div class="small" style="font-weight:700;">2. 実施数の時系列推移（最小値0固定）</div>
+          <div class="chart-wrap"><canvas id="chartSeries"></canvas></div>
+        </div>
+        <div class="field">
+          <div class="small" style="font-weight:700;">3. トレーニング内容別 実施割合</div>
+          <div class="chart-wrap"><canvas id="chartPie"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. 完了スキル表示画面 -->
+    <section class="view" id="view-completed">
+      <div class="card" id="completedRadarCard">
+        <div class="card-title">
+          <span>区分別 KPI合計レーダーチャート</span>
+          <span class="badge">未絞込時のみ表示</span>
+        </div>
+        <div class="muted small" style="margin-bottom:6px;">どの区分が重点的にトレーニングされているかを確認できます（全トレーニングのKPI累計合計）。</div>
+        <div class="chart-wrap-radar"><canvas id="compRadarChart"></canvas></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>完了スキル・トレーニング一覧</span>
+          <span class="small muted" id="completedCount">0件</span>
+        </div>
+        <div class="field">
+          <label for="completedCategoryFilter">区分（スキル分類）で絞込</label>
+          <select id="completedCategoryFilter"></select>
+        </div>
+        <div class="muted small" style="margin-bottom:8px;">KPIが100%を超えると完了日が自動登録され、こちらに表示されます。</div>
+        <div id="completedList"></div>
+      </div>
+
+      <div class="card" id="completedDetailCard" style="display:none;">
+        <div class="card-title">完了スキル詳細（振り返り・次の一手）</div>
+        <div class="readonly-box">
+          <div class="small muted">スキル名（編集不可）</div>
+          <div id="compSkillName" style="font-weight:700;"></div>
+          <div class="small muted" style="margin-top:8px;">スキルトレーニング名（編集不可）</div>
+          <div id="compTrainingName" style="font-weight:700;"></div>
+          <div class="small muted" style="margin-top:6px;" id="compMeta"></div>
+        </div>
+
+        <div class="readonly-box">
+          <div class="small muted" style="margin-bottom:6px;">分析グラフ（編集不可）</div>
+          <div class="chart-wrap" style="height:180px;"><canvas id="compChartRate"></canvas></div>
+          <div class="chart-wrap" style="height:180px;"><canvas id="compChartSeries"></canvas></div>
+          <div class="chart-wrap" style="height:180px;"><canvas id="compChartPie"></canvas></div>
+        </div>
+
+        <form id="completionForm">
+          <input type="hidden" id="compTrainingId" />
+          <div class="field">
+            <label for="compReflection">考察（何が効いたか・つまずき・再現条件）</label>
+            <textarea id="compReflection" placeholder="例：毎日15分のアウトプットで定着速度が上がった。"></textarea>
+          </div>
+          <div class="field">
+            <label for="compIdeaInput">追加トレーニング・活用案（リスト追加）</label>
+            <div class="row">
+              <input id="compIdeaInput" placeholder="例：実案件のクエリ改善レビューに適用する" style="flex:1;" />
+              <button class="btn-ghost btn-sm" type="button" id="btnAddIdea">追加</button>
+            </div>
+            <div id="compIdeaList" style="margin-top:8px;"></div>
+          </div>
+          <div class="row">
+            <button class="btn-primary" type="submit">考察・活用案を保存</button>
+            <button class="btn-ghost btn-sm" type="button" id="btnReopenTraining">完了を取り消す</button>
+          </div>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-view="skills" type="button"><span>📘</span><span>スキル</span></button>
+    <button class="nav-btn" data-view="trainings" type="button"><span>🏋️</span><span>育成</span></button>
+    <button class="nav-btn" data-view="logs" type="button"><span>⚡</span><span>記録</span></button>
+    <button class="nav-btn" data-view="analytics" type="button"><span>📊</span><span>分析</span></button>
+    <button class="nav-btn" data-view="completed" type="button"><span>🏆</span><span>完了</span></button>
+  </nav>
+
+  <div class="toast" id="toast"></div>
+
+  <!-- 分類管理ダイアログ -->
+  <dialog id="categoryDialog">
+    <div class="card-title">
+      <span>スキル分類の管理</span>
+      <button class="btn-ghost btn-sm" type="button" id="closeCategoryDialog">閉じる</button>
+    </div>
+    <div class="row" style="margin-bottom:10px;">
+      <input type="hidden" id="catEditId" />
+      <input id="catNameInput" placeholder="新しい分類名（例：プログラミング）" style="flex:1;" />
+      <button class="btn-primary btn-sm" type="button" id="saveCategoryBtn">保存</button>
+    </div>
+    <div id="categoryManageList"></div>
+  </dialog>
+
+  <!-- 記録編集ダイアログ -->
+  <dialog id="logEditDialog">
+    <div class="card-title">
+      <span>記録の編集</span>
+      <button class="btn-ghost btn-sm" type="button" id="closeLogEditDialog">閉じる</button>
+    </div>
+    <form id="logEditForm">
+      <input type="hidden" id="editLogId" />
+      <div class="field">
+        <label for="editLogDate">日付</label>
+        <input id="editLogDate" type="date" required />
+      </div>
+      <div class="field">
+        <label for="editLogTime">時刻</label>
+        <input id="editLogTime" type="time" required />
+      </div>
+      <div class="field">
+        <label for="editLogContentLabel">実施内容</label>
+        <input id="editLogContentLabel" required />
+      </div>
+      <div class="field">
+        <label for="editLogPoints">加算ポイント</label>
+        <input id="editLogPoints" type="number" step="any" min="0" required />
+      </div>
+      <button class="btn-primary" type="submit">更新して再計算</button>
+    </form>
+  </dialog>
+
+  <!-- データ管理ダイアログ -->
+  <dialog id="dataDialog">
+    <div class="card-title">
+      <span>データ管理・バックアップ</span>
+      <button class="btn-ghost btn-sm" type="button" id="closeDataDialog">閉じる</button>
+    </div>
+    <p class="muted small">
+      データは <code>localStorage</code>（schemaVersion管理）に保存されます。プログラム更新後も保持されますが、端末移行や保険としてJSON出力をおすすめします。
+    </p>
+    <div class="row" style="margin-bottom:10px;">
+      <button class="btn-primary btn-sm" type="button" id="btnExportJson">JSONエクスポート</button>
+      <label class="btn-ghost btn-sm" style="margin:0; cursor:pointer;">
+        JSONインポート
+        <input type="file" id="importJsonInput" accept="application/json" style="display:none;" />
+      </label>
+    </div>
+    <div class="row">
+      <button class="btn-success btn-sm" type="button" id="btnSeedSample">サンプル投入</button>
+      <button class="btn-danger btn-sm" type="button" id="btnClearSample">サンプル削除</button>
+      <button class="btn-danger btn-sm" type="button" id="btnWipeAll">全データ削除</button>
+    </div>
+  </dialog>
+
+  <script>
+    const STORAGE_KEY = 'skillbox_store_v1';
+    const SCHEMA_VERSION = 1;
+
+    function uid(prefix = 'id') {
+      return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+    }
+
+    function todayStr() {
+      const d = new Date();
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function nowTimeStr() {
+      const d = new Date();
+      return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    }
+
+    function defaultStore() {
+      return {
+        schemaVersion: SCHEMA_VERSION,
+        categories: [{ id: 'cat_uncategorized', name: '未分類', isSample: false }],
+        skills: [],
+        trainings: [],
+        trainingLogs: [],
+        completions: {},
+        selectedAnalyticsId: null,
+        analyticsCategoryFilter: '',
+        analyticsStatusFilter: 'all',
+        selectedCompletedId: null,
+        completedCategoryFilter: '',
+        logFilter: 'active',
+        tempIdeas: []
+      };
+    }
+
+    function migrateStore(raw) {
+      const base = defaultStore();
+      if (!raw || typeof raw !== 'object') return base;
+      const merged = {
+        ...base,
+        ...raw,
+        schemaVersion: SCHEMA_VERSION,
+        categories: Array.isArray(raw.categories) && raw.categories.length ? raw.categories : base.categories,
+        skills: Array.isArray(raw.skills) ? raw.skills : [],
+        trainings: Array.isArray(raw.trainings) ? raw.trainings : [],
+        trainingLogs: Array.isArray(raw.trainingLogs) ? raw.trainingLogs : [],
+        completions: raw.completions && typeof raw.completions === 'object' ? raw.completions : {},
+        analyticsCategoryFilter: typeof raw.analyticsCategoryFilter === 'string' ? raw.analyticsCategoryFilter : '',
+        analyticsStatusFilter: typeof raw.analyticsStatusFilter === 'string' ? raw.analyticsStatusFilter : 'all',
+        completedCategoryFilter: typeof raw.completedCategoryFilter === 'string' ? raw.completedCategoryFilter : '',
+        tempIdeas: Array.isArray(raw.tempIdeas) ? raw.tempIdeas : []
+      };
+      if (!merged.categories.some(c => c.id === 'cat_uncategorized')) {
+        merged.categories.unshift({ id: 'cat_uncategorized', name: '未分類', isSample: false });
+      }
+      return merged;
+    }
+
+    function loadStore() {
+      try {
+        const text = localStorage.getItem(STORAGE_KEY);
+        if (!text) return defaultStore();
+        return migrateStore(JSON.parse(text));
+      } catch (e) {
+        return defaultStore();
+      }
+    }
+
+    let store = loadStore();
+
+    function saveStore() {
+      store.schemaVersion = SCHEMA_VERSION;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+      document.getElementById('headerMeta').textContent =
+        `v${store.schemaVersion}・スキル${store.skills.length}／育成${store.trainings.length}／記録${store.trainingLogs.length}`;
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.remove('show'), 2200);
+    }
+
+    // 単一再計算エンジン：KPI合計・達成率・100%超え時の完了日自動登録
+    function recalculateAll(targetTrainingId = null) {
+      const today = todayStr();
+      const targets = targetTrainingId
+        ? store.trainings.filter(t => t.id === targetTrainingId)
+        : store.trainings;
+
+      for (const tr of targets) {
+        const logs = store.trainingLogs
+          .filter(l => l.trainingId === tr.id)
+          .sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
+
+        const totalPoints = logs.reduce((sum, l) => sum + (Number(l.points) || 0), 0);
+        const target = Math.max(Number(tr.kpiTarget) || 1, 0.0001);
+        const rate = (totalPoints / target) * 100;
+
+        tr.currentPoints = totalPoints;
+        tr.achievementRate = rate;
+
+        if (rate > 100 && !tr.completedAt) {
+          const lastLog = logs[logs.length - 1];
+          tr.completedAt = (lastLog && lastLog.date) || today;
+          tr.status = 'completed';
+          if (!store.completions[tr.id]) {
+            store.completions[tr.id] = {
+              trainingId: tr.id,
+              reflection: '',
+              ideas: []
+            };
+          }
+        } else if (rate <= 100 && tr.status === 'completed' && !tr.manualCompleted) {
+          tr.status = 'active';
+          tr.completedAt = null;
+        }
+      }
+      saveStore();
+    }
+
+    function getTrainingStatus(tr) {
+      const today = todayStr();
+      const isCompleted = Boolean(tr.completedAt) || tr.status === 'completed';
+      const isOverdue = !isCompleted && tr.endDate && today > tr.endDate;
+      const isActivePeriod = !isCompleted && (!tr.startDate || today >= tr.startDate) && (!tr.endDate || today <= tr.endDate);
+      return { isCompleted, isOverdue, isActivePeriod };
+    }
+
+    function statusBadgeHtml(tr) {
+      const st = getTrainingStatus(tr);
+      if (st.isCompleted) return `<span class="badge badge-done">完了 (${tr.completedAt})</span>`;
+      if (st.isOverdue) return `<span class="badge badge-overdue">超過</span>`;
+      if (st.isActivePeriod) return `<span class="badge">期間中</span>`;
+      return `<span class="badge">期間外</span>`;
+    }
+
+    // ナビゲーション
+    const navButtons = document.querySelectorAll('.nav-btn');
+    navButtons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const view = btn.dataset.view;
+        navButtons.forEach(b => b.classList.toggle('active', b === btn));
+        document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === `view-${view}`));
+        if (view === 'logs') {
+          document.getElementById('logDate').value = todayStr();
+          document.getElementById('logTime').value = nowTimeStr();
+        }
+        renderAll();
+      });
+    });
+
+    // 1. スキル・分類
+    function populateCategorySelects() {
+      const catSel = document.getElementById('skillCategoryId');
+      const filterSel = document.getElementById('skillFilterCategory');
+      const prevCat = catSel.value;
+      const prevFilter = filterSel.value;
+      const opts = store.categories.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
+      catSel.innerHTML = opts;
+      filterSel.innerHTML = `<option value="">すべての分類</option>${opts}`;
+      if (prevCat && store.categories.some(c => c.id === prevCat)) catSel.value = prevCat;
+      if (prevFilter && store.categories.some(c => c.id === prevFilter)) filterSel.value = prevFilter;
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    document.getElementById('skillForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const id = document.getElementById('skillId').value;
+      const payload = {
+        id: id || uid('skill'),
+        categoryId: document.getElementById('skillCategoryId').value || 'cat_uncategorized',
+        name: document.getElementById('skillName').value.trim(),
+        evidence: document.getElementById('skillEvidence').value.trim(),
+        content: document.getElementById('skillContent').value.trim(),
+        updatedAt: `${todayStr()} ${nowTimeStr()}`
+      };
+      if (!payload.name) return;
+      const idx = store.skills.findIndex(s => s.id === id);
+      if (idx >= 0) store.skills[idx] = { ...store.skills[idx], ...payload };
+      else store.skills.unshift(payload);
+      saveStore();
+      resetSkillForm();
+      renderAll(payload.id);
+      showToast('スキルを保存しました');
+    });
+
+    function resetSkillForm() {
+      document.getElementById('skillId').value = '';
+      document.getElementById('skillName').value = '';
+      document.getElementById('skillEvidence').value = '';
+      document.getElementById('skillContent').value = '';
+      document.getElementById('skillCategoryId').value = 'cat_uncategorized';
+    }
+    document.getElementById('skillResetBtn').addEventListener('click', resetSkillForm);
+
+    function editSkill(id) {
+      const s = store.skills.find(x => x.id === id);
+      if (!s) return;
+      document.getElementById('skillId').value = s.id;
+      document.getElementById('skillCategoryId').value = s.categoryId || 'cat_uncategorized';
+      document.getElementById('skillName').value = s.name;
+      document.getElementById('skillEvidence').value = s.evidence || '';
+      document.getElementById('skillContent').value = s.content || '';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function deleteSkill(id) {
+      if (!confirm('このスキルを削除しますか？（紐づくトレーニングも削除されます）')) return;
+      const removedIds = new Set(store.trainings.filter(t => t.skillId === id).map(t => t.id));
+      store.skills = store.skills.filter(s => s.id !== id);
+      store.trainings = store.trainings.filter(t => t.skillId !== id);
+      store.trainingLogs = store.trainingLogs.filter(l => !removedIds.has(l.trainingId));
+      saveStore();
+      renderAll();
+      showToast('スキルを削除しました');
+    }
+
+    // 分類ダイアログ
+    const catDialog = document.getElementById('categoryDialog');
+    document.getElementById('btnOpenCategoryModal').addEventListener('click', () => {
+      renderCategoryManageList();
+      catDialog.showModal();
+    });
+    document.getElementById('closeCategoryDialog').addEventListener('click', () => catDialog.close());
+
+    document.getElementById('saveCategoryBtn').addEventListener('click', () => {
+      const name = document.getElementById('catNameInput').value.trim();
+      const editId = document.getElementById('catEditId').value;
+      if (!name) return;
+      if (editId) {
+        const c = store.categories.find(x => x.id === editId);
+        if (c) c.name = name;
+      } else {
+        store.categories.push({ id: uid('cat'), name, isSample: false });
+      }
+      document.getElementById('catEditId').value = '';
+      document.getElementById('catNameInput').value = '';
+      saveStore();
+      populateCategorySelects();
+      renderCategoryManageList();
+      renderSkills();
+      renderAnalytics();
+      renderCompleted();
+    });
+
+    function renderCategoryManageList() {
+      const wrap = document.getElementById('categoryManageList');
+      wrap.innerHTML = store.categories.map(c => {
+        const inUse = store.skills.some(s => s.categoryId === c.id);
+        const isDefault = c.id === 'cat_uncategorized';
+        return `
+          <div class="list-item list-item-head">
+            <div>
+              <strong>${escapeHtml(c.name)}</strong>
+              <span class="small muted">${inUse ? '（使用中）' : ''}</span>
+            </div>
+            <div class="row">
+              ${!isDefault ? `<button class="btn-ghost btn-sm" type="button" onclick="startEditCat('${c.id}')">編集</button>` : ''}
+              ${!isDefault ? `<button class="btn-danger btn-sm" type="button" onclick="deleteCat('${c.id}')">削除</button>` : ''}
+            </div>
+          </div>`;
+      }).join('');
+    }
+    window.startEditCat = id => {
+      const c = store.categories.find(x => x.id === id);
+      if (!c) return;
+      document.getElementById('catEditId').value = c.id;
+      document.getElementById('catNameInput').value = c.name;
+    };
+    window.deleteCat = id => {
+      const inUse = store.skills.some(s => s.categoryId === id);
+      const msg = inUse
+        ? 'この分類はスキルで使用中です。削除すると対象スキルは「未分類」へ移動します。続行しますか？'
+        : 'この分類を削除しますか？';
+      if (!confirm(msg)) return;
+      store.skills.forEach(s => { if (s.categoryId === id) s.categoryId = 'cat_uncategorized'; });
+      store.categories = store.categories.filter(c => c.id !== id);
+      saveStore();
+      populateCategorySelects();
+      renderCategoryManageList();
+      renderSkills();
+      renderAnalytics();
+      renderCompleted();
+    };
+
+    function renderSkills() {
+      populateCategorySelects();
+      const q = document.getElementById('skillSearch').value.trim().toLowerCase();
+      const catFilter = document.getElementById('skillFilterCategory').value;
+      const catMap = Object.fromEntries(store.categories.map(c => [c.id, c.name]));
+
+      const list = store.skills.filter(s => {
+        if (catFilter && s.categoryId !== catFilter) return false;
+        if (!q) return true;
+        return `${s.name} ${s.evidence || ''} ${s.content || ''}`.toLowerCase().includes(q);
+      });
+
+      const el = document.getElementById('skillList');
+      if (!list.length) {
+        el.innerHTML = `<div class="muted">スキルがありません。上のフォームから登録するか、データメニューからサンプルを投入してください。</div>`;
+        return;
+      }
+      el.innerHTML = list.map(s => `
+        <div class="list-item">
+          <div class="list-item-head">
+            <div>
+              <span class="badge">${escapeHtml(catMap[s.categoryId] || '未分類')}</span>
+              <div class="list-item-title" style="margin-top:4px;">${escapeHtml(s.name)}</div>
+            </div>
+            <div class="row">
+              <button class="btn-ghost btn-sm" type="button" onclick="editSkill('${s.id}')">編集</button>
+              <button class="btn-danger btn-sm" type="button" onclick="deleteSkill('${s.id}')">削除</button>
+            </div>
+          </div>
+          ${s.evidence ? `<div class="small muted" style="margin-top:4px;">エビデンス: ${escapeHtml(s.evidence)}</div>` : ''}
+          ${s.content ? `<div class="small" style="margin-top:6px; white-space:pre-wrap;">${escapeHtml(s.content)}</div>` : ''}
+        </div>`).join('');
+    }
+    document.getElementById('skillSearch').addEventListener('input', renderSkills);
+    document.getElementById('skillFilterCategory').addEventListener('change', renderSkills);
+
+    // 2. トレーニング登録・管理
+    function addContentRow(row = { label: '', points: 10 }) {
+      const box = document.getElementById('trainingContentsEditor');
+      const div = document.createElement('div');
+      div.className = 'content-row-box';
+      div.innerHTML = `
+        <div class="row">
+          <input class="cnt-label" placeholder="内容名（例：過去問1セット）" value="${escapeHtml(row.label)}" style="flex:2;" />
+          <input class="cnt-points" type="number" step="any" min="0" placeholder="pt" value="${row.points ?? 10}" style="width:92px;" />
+          <button class="btn-danger btn-sm cnt-remove" type="button">×</button>
+        </div>`;
+      div.querySelector('.cnt-remove').addEventListener('click', () => div.remove());
+      box.appendChild(div);
+    }
+    document.getElementById('btnAddContentRow').addEventListener('click', () => addContentRow({ label: '', points: 10 }));
+
+    function populateTrainingFormOptions(currentId = '', selectedRelated = [], preferredSkillId = '') {
+      const sel = document.getElementById('trainingSkillId');
+      const prevSkillId = preferredSkillId || sel.value;
+
+      sel.innerHTML = store.skills.length
+        ? store.skills.map(s => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join('')
+        : `<option value="">先にスキルを登録してください</option>`;
+
+      if (prevSkillId && store.skills.some(s => s.id === prevSkillId)) {
+        sel.value = prevSkillId;
+      } else if (store.skills.length) {
+        sel.value = store.skills[0].id;
+      }
+
+      const relBox = document.getElementById('relatedTrainingsEditor');
+      const others = store.trainings.filter(t => t.id !== currentId);
+      relBox.innerHTML = others.length
+        ? others.map(t => `
+            <label class="checkbox-label">
+              <input type="checkbox" class="rel-check" value="${t.id}" ${selectedRelated.includes(t.id) ? 'checked' : ''} />
+              <span>${escapeHtml(t.name)}</span>
+            </label>`).join('')
+        : `<div class="small muted">関連付け可能な他トレーニングはありません</div>`;
+    }
+
+    function resetTrainingForm() {
+      document.getElementById('trainingId').value = '';
+      document.getElementById('trainingName').value = '';
+      document.getElementById('trainingPurpose').value = '';
+      document.getElementById('trainingKpiTarget').value = '100';
+      document.getElementById('trainingKpiUnit').value = 'pt';
+      document.getElementById('trainingStartDate').value = todayStr();
+      const end = new Date();
+      end.setDate(end.getDate() + 14);
+      document.getElementById('trainingEndDate').value = end.toISOString().slice(0, 10);
+      document.getElementById('trainingContentsEditor').innerHTML = '';
+      addContentRow({ label: '基本実施', points: 20 });
+      populateTrainingFormOptions('', [], store.skills[0]?.id || '');
+    }
+    document.getElementById('trainingResetBtn').addEventListener('click', resetTrainingForm);
+
+    document.getElementById('trainingForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const skillId = document.getElementById('trainingSkillId').value;
+      if (!skillId) return showToast('先にスキルを登録してください');
+
+      const contents = [...document.querySelectorAll('#trainingContentsEditor .content-row-box')]
+        .map(box => ({
+          id: uid('cnt'),
+          label: box.querySelector('.cnt-label').value.trim(),
+          points: Number(box.querySelector('.cnt-points').value) || 0
+        }))
+        .filter(c => c.label);
+
+      const relatedIds = [...document.querySelectorAll('#relatedTrainingsEditor .rel-check:checked')].map(c => c.value);
+      const id = document.getElementById('trainingId').value;
+
+      const payload = {
+        id: id || uid('trn'),
+        skillId,
+        name: document.getElementById('trainingName').value.trim(),
+        purpose: document.getElementById('trainingPurpose').value.trim(),
+        kpiTarget: Number(document.getElementById('trainingKpiTarget').value) || 100,
+        kpiUnit: document.getElementById('trainingKpiUnit').value.trim() || 'pt',
+        startDate: document.getElementById('trainingStartDate').value,
+        endDate: document.getElementById('trainingEndDate').value,
+        contents,
+        relatedIds,
+        status: 'active',
+        completedAt: null,
+        manualCompleted: false
+      };
+
+      const idx = store.trainings.findIndex(t => t.id === id);
+      if (idx >= 0) {
+        const prev = store.trainings[idx];
+        payload.status = prev.status;
+        payload.completedAt = prev.completedAt;
+        payload.manualCompleted = prev.manualCompleted;
+        store.trainings[idx] = payload;
+      } else {
+        store.trainings.unshift(payload);
+      }
+      recalculateAll(payload.id);
+      resetTrainingForm();
+      renderAll();
+      showToast('トレーニングを保存しました');
+    });
+
+    function editTraining(id) {
+      const tr = store.trainings.find(t => t.id === id);
+      if (!tr) return;
+      document.getElementById('trainingId').value = tr.id;
+      document.getElementById('trainingName').value = tr.name;
+      document.getElementById('trainingPurpose').value = tr.purpose || '';
+      document.getElementById('trainingKpiTarget').value = tr.kpiTarget;
+      document.getElementById('trainingKpiUnit').value = tr.kpiUnit || 'pt';
+      document.getElementById('trainingStartDate').value = tr.startDate;
+      document.getElementById('trainingEndDate').value = tr.endDate;
+      const box = document.getElementById('trainingContentsEditor');
+      box.innerHTML = '';
+      (tr.contents && tr.contents.length ? tr.contents : [{ label: '基本実施', points: 20 }]).forEach(addContentRow);
+      populateTrainingFormOptions(tr.id, tr.relatedIds || [], tr.skillId);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function deleteTraining(id) {
+      if (!confirm('このトレーニングと関連記録を削除しますか？')) return;
+      store.trainings = store.trainings.filter(t => t.id !== id);
+      store.trainingLogs = store.trainingLogs.filter(l => l.trainingId !== id);
+      delete store.completions[id];
+      saveStore();
+      renderAll();
+      showToast('トレーニングを削除しました');
+    }
+
+    function renderTrainings(preferredSkillId = '') {
+      const currentTrainingId = document.getElementById('trainingId').value;
+      const selectedRelated = [...document.querySelectorAll('#relatedTrainingsEditor .rel-check:checked')].map(c => c.value);
+      populateTrainingFormOptions(currentTrainingId, selectedRelated, preferredSkillId);
+
+      const skillMap = Object.fromEntries(store.skills.map(s => [s.id, s.name]));
+      const trMap = Object.fromEntries(store.trainings.map(t => [t.id, t.name]));
+      const el = document.getElementById('trainingList');
+      if (!store.trainings.length) {
+        el.innerHTML = `<div class="muted">トレーニングがまだありません。</div>`;
+        return;
+      }
+      el.innerHTML = store.trainings.map(tr => {
+        const rate = Math.min(Number(tr.achievementRate || 0), 999);
+        const relNames = (tr.relatedIds || []).map(id => trMap[id]).filter(Boolean);
+        return `
+          <div class="list-item">
+            <div class="list-item-head">
+              <div>
+                ${statusBadgeHtml(tr)}
+                <span class="badge">${escapeHtml(skillMap[tr.skillId] || '不明スキル')}</span>
+                <div class="list-item-title" style="margin-top:4px;">${escapeHtml(tr.name)}</div>
+              </div>
+              <div class="row">
+                <button class="btn-ghost btn-sm" type="button" onclick="editTraining('${tr.id}')">編集</button>
+                <button class="btn-danger btn-sm" type="button" onclick="deleteTraining('${tr.id}')">削除</button>
+              </div>
+            </div>
+            ${tr.purpose ? `<div class="small muted" style="margin-top:4px;">目的: ${escapeHtml(tr.purpose)}</div>` : ''}
+            <div class="small" style="margin-top:6px;">
+              KPI: ${tr.currentPoints || 0} / ${tr.kpiTarget} ${escapeHtml(tr.kpiUnit || 'pt')} (${rate.toFixed(1)}%)
+              ・期間: ${tr.startDate} 〜 ${tr.endDate}
+            </div>
+            <div class="progress-bar"><div class="progress-fill" style="width:${Math.min(rate, 100)}%;"></div></div>
+            ${relNames.length ? `<div class="small muted">関連: ${relNames.map(escapeHtml).join(', ')}</div>` : ''}
+          </div>`;
+      }).join('');
+    }
+
+    // 3. トレーニング記録
+    document.querySelectorAll('#logFilterChips .chip').forEach(ch => {
+      ch.addEventListener('click', () => {
+        store.logFilter = ch.dataset.filter;
+        document.querySelectorAll('#logFilterChips .chip').forEach(x => x.classList.toggle('active', x === ch));
+        saveStore();
+        renderLogs();
+      });
+    });
+
+    function quickRecord(trainingId, contentId, label, points) {
+      const date = document.getElementById('logDate').value || todayStr();
+      const time = document.getElementById('logTime').value || nowTimeStr();
+      store.trainingLogs.unshift({
+        id: uid('log'),
+        trainingId,
+        contentId: contentId || null,
+        contentLabel: label,
+        points: Number(points) || 0,
+        date,
+        time
+      });
+      const before = store.trainings.find(t => t.id === trainingId)?.completedAt;
+      recalculateAll(trainingId);
+      const after = store.trainings.find(t => t.id === trainingId)?.completedAt;
+      renderAll();
+      if (!before && after) {
+        showToast(`KPI 100%超え！完了日(${after})を自動登録しました`);
+      } else {
+        showToast(`記録しました（+${points}）`);
+      }
+    }
+    window.quickRecord = quickRecord;
+
+    const logEditDialog = document.getElementById('logEditDialog');
+    document.getElementById('closeLogEditDialog').addEventListener('click', () => logEditDialog.close());
+
+    window.openEditLog = id => {
+      const log = store.trainingLogs.find(l => l.id === id);
+      if (!log) return;
+      document.getElementById('editLogId').value = log.id;
+      document.getElementById('editLogDate').value = log.date;
+      document.getElementById('editLogTime').value = log.time;
+      document.getElementById('editLogContentLabel').value = log.contentLabel;
+      document.getElementById('editLogPoints').value = log.points;
+      logEditDialog.showModal();
+    };
+
+    document.getElementById('logEditForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const id = document.getElementById('editLogId').value;
+      const log = store.trainingLogs.find(l => l.id === id);
+      if (!log) return;
+      log.date = document.getElementById('editLogDate').value;
+      log.time = document.getElementById('editLogTime').value;
+      log.contentLabel = document.getElementById('editLogContentLabel').value.trim();
+      log.points = Number(document.getElementById('editLogPoints').value) || 0;
+      recalculateAll(log.trainingId);
+      logEditDialog.close();
+      renderAll();
+      showToast('記録を更新しました');
+    });
+
+    window.deleteLog = id => {
+      if (!confirm('この記録を削除しますか？KPI集計も再計算されます。')) return;
+      const log = store.trainingLogs.find(l => l.id === id);
+      const trId = log?.trainingId;
+      store.trainingLogs = store.trainingLogs.filter(l => l.id !== id);
+      if (trId) recalculateAll(trId);
+      renderAll();
+      showToast('記録を削除しました');
+    };
+
+    function renderLogs() {
+      const filter = store.logFilter || 'active';
+      document.querySelectorAll('#logFilterChips .chip').forEach(x => x.classList.toggle('active', x.dataset.filter === filter));
+
+      const filteredTrainings = store.trainings.filter(tr => {
+        const st = getTrainingStatus(tr);
+        if (filter === 'active') return st.isActivePeriod;
+        if (filter === 'overdue') return st.isOverdue;
+        if (filter === 'completed') return st.isCompleted;
+        return true;
+      });
+
+      const quickEl = document.getElementById('quickRecordList');
+      if (!filteredTrainings.length) {
+        quickEl.innerHTML = `<div class="muted">該当するトレーニングがありません。フィルタを切り替えてください。</div>`;
+      } else {
+        quickEl.innerHTML = filteredTrainings.map(tr => {
+          const contents = tr.contents && tr.contents.length
+            ? tr.contents
+            : [{ id: 'default', label: '実施', points: 10 }];
+          return `
+            <div class="list-item">
+              <div class="list-item-head">
+                <div class="list-item-title">${escapeHtml(tr.name)}</div>
+                ${statusBadgeHtml(tr)}
+              </div>
+              <div class="small muted">${tr.currentPoints || 0} / ${tr.kpiTarget} ${escapeHtml(tr.kpiUnit || 'pt')} (${Number(tr.achievementRate || 0).toFixed(1)}%)</div>
+              <div class="quick-tap-grid">
+                ${contents.map(c => `
+                  <button class="quick-tap-btn" type="button" onclick="quickRecord('${tr.id}','${c.id}','${escapeJs(c.label)}',${c.points})">
+                    <strong>${escapeHtml(c.label)}</strong>
+                    <span class="small muted">+${c.points} ${escapeHtml(tr.kpiUnit || 'pt')}</span>
+                  </button>`).join('')}
+              </div>
+            </div>`;
+        }).join('');
+      }
+
+      const trMap = Object.fromEntries(store.trainings.map(t => [t.id, t.name]));
+      const histEl = document.getElementById('logHistoryList');
+      const logs = store.trainingLogs.slice(0, 40);
+      if (!logs.length) {
+        histEl.innerHTML = `<div class="muted">記録履歴はまだありません。</div>`;
+        return;
+      }
+      histEl.innerHTML = logs.map(l => `
+        <div class="list-item list-item-head">
+          <div>
+            <div class="small muted">${l.date} ${l.time} ・ ${escapeHtml(trMap[l.trainingId] || '削除済み')}</div>
+            <div><strong>${escapeHtml(l.contentLabel)}</strong> <span class="badge">+${l.points}</span></div>
+          </div>
+          <div class="row">
+            <button class="btn-ghost btn-sm" type="button" onclick="openEditLog('${l.id}')">編集</button>
+            <button class="btn-danger btn-sm" type="button" onclick="deleteLog('${l.id}')">削除</button>
+          </div>
+        </div>`).join('');
+    }
+
+    function escapeJs(s) {
+      return String(s || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    }
+
+    // 4. 分析画面（Chart.js + 自前Canvasフォールバック）
+    const chartInstances = {};
+    function renderChart(canvasId, type, labels, datasets, options = {}) {
+      const canvas = document.getElementById(canvasId);
+      if (!canvas) return;
+      if (chartInstances[canvasId]) {
+        chartInstances[canvasId].destroy();
+        delete chartInstances[canvasId];
+      }
+      if (typeof Chart !== 'undefined') {
+        canvas.classList.remove('fallback-canvas');
+        chartInstances[canvasId] = new Chart(canvas.getContext('2d'), {
+          type,
+          data: { labels, datasets },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: type === 'pie' || type === 'radar' } },
+            ...options
+          }
+        });
+        return;
+      }
+      canvas.classList.add('fallback-canvas');
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width = canvas.clientWidth || 320;
+      const h = canvas.height = canvas.clientHeight || 220;
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = '#0f766e';
+      ctx.font = '12px sans-serif';
+      const vals = (datasets[0]?.data || []);
+      const maxV = Math.max(1, ...vals);
+      const barW = Math.max(18, (w - 40) / Math.max(1, vals.length) - 8);
+      vals.forEach((v, i) => {
+        const bh = ((h - 50) * v) / maxV;
+        const x = 24 + i * (barW + 8);
+        const y = h - 24 - bh;
+        ctx.fillRect(x, y, barW, bh);
+        ctx.fillText(`${labels[i] || ''}:${v}`, x, Math.max(14, y - 4));
+      });
+    }
+
+    function buildTrainingAnalytics(tr) {
+      const logs = store.trainingLogs.filter(l => l.trainingId === tr.id);
+      const rate = Number(tr.achievementRate || 0);
+
+      const byDate = {};
+      logs.forEach(l => { byDate[l.date] = (byDate[l.date] || 0) + 1; });
+      const dates = Object.keys(byDate).sort();
+      const seriesCounts = dates.map(d => byDate[d]);
+
+      const byLabel = {};
+      logs.forEach(l => {
+        const k = l.contentLabel || '実施';
+        byLabel[k] = (byLabel[k] || 0) + 1;
+      });
+      const pieLabels = Object.keys(byLabel);
+      const pieCounts = pieLabels.map(k => byLabel[k]);
+
+      let coach = 'まずは1回記録して、現在のペースを可視化しましょう。';
+      if (rate > 100) {
+        coach = `KPI 100%達成おめでとうございます（${rate.toFixed(1)}%）。完了画面で考察と次の一手を言語化しましょう。`;
+      } else if (logs.length > 0) {
+        const diffDays = Math.max(1, Math.ceil((new Date(tr.endDate) - new Date(todayStr())) / 86400000));
+        const remain = Math.max(0, (tr.kpiTarget || 0) - (tr.currentPoints || 0));
+        const topRatio = pieCounts.length ? Math.max(...pieCounts) / logs.length : 0;
+        const biasNote = topRatio > 0.75 ? '内容がやや偏り気味なので別メニューも混ぜると定着しやすくなります。' : 'バランス良く実施できています。';
+        coach = `残り${remain.toFixed(0)}${tr.kpiUnit || 'pt'}（期日まで約${diffDays}日）。${biasNote}`;
+      }
+
+      return { rate, dates, seriesCounts, pieLabels, pieCounts, coach, logCount: logs.length };
+    }
+
+    const analyticsCatSelect = document.getElementById('analyticsCategoryFilter');
+    const analyticsStatusSelect = document.getElementById('analyticsStatusFilter');
+    analyticsCatSelect.addEventListener('change', () => {
+      store.analyticsCategoryFilter = analyticsCatSelect.value;
+      saveStore();
+      renderAnalytics();
+    });
+    analyticsStatusSelect.addEventListener('change', () => {
+      store.analyticsStatusFilter = analyticsStatusSelect.value;
+      saveStore();
+      renderAnalytics();
+    });
+
+    function renderAnalytics() {
+      const catMap = Object.fromEntries(store.categories.map(c => [c.id, c.name]));
+      const skillCatMap = Object.fromEntries(store.skills.map(s => [s.id, s.categoryId || 'cat_uncategorized']));
+      const skillNameMap = Object.fromEntries(store.skills.map(s => [s.id, s.name]));
+
+      analyticsCatSelect.innerHTML =
+        `<option value="">すべての区分</option>` +
+        store.categories.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
+      if (store.analyticsCategoryFilter && store.categories.some(c => c.id === store.analyticsCategoryFilter)) {
+        analyticsCatSelect.value = store.analyticsCategoryFilter;
+      } else {
+        analyticsCatSelect.value = '';
+      }
+      analyticsStatusSelect.value = store.analyticsStatusFilter || 'all';
+
+      const filtered = store.trainings.filter(tr => {
+        const catId = skillCatMap[tr.skillId] || 'cat_uncategorized';
+        if (analyticsCatSelect.value && catId !== analyticsCatSelect.value) return false;
+        const st = getTrainingStatus(tr);
+        if (analyticsStatusSelect.value === 'active') return st.isActivePeriod;
+        if (analyticsStatusSelect.value === 'overdue') return st.isOverdue;
+        if (analyticsStatusSelect.value === 'completed') return st.isCompleted;
+        return true;
+      });
+
+      document.getElementById('analyticsCount').textContent = `${filtered.length}件`;
+      const selList = document.getElementById('analyticsSelectorList');
+
+      if (!filtered.length) {
+        selList.innerHTML = `<div class="muted">絞り込み条件に一致するトレーニングがありません。</div>`;
+        document.getElementById('analyticsTitle').textContent = '分析を表示するトレーニングを選択';
+        document.getElementById('analyticsBadge').textContent = '-';
+        document.getElementById('analyticsSummary').textContent = '';
+        return;
+      }
+
+      if (!store.selectedAnalyticsId || !filtered.some(t => t.id === store.selectedAnalyticsId)) {
+        store.selectedAnalyticsId = filtered[0].id;
+      }
+
+      selList.innerHTML = filtered.map(tr => {
+        const catId = skillCatMap[tr.skillId] || 'cat_uncategorized';
+        const rate = Number(tr.achievementRate || 0);
+        const isActive = tr.id === store.selectedAnalyticsId;
+        return `
+          <div class="list-item selector-item ${isActive ? 'active' : ''}" onclick="selectAnalytics('${tr.id}')">
+            <div class="list-item-head">
+              <div>
+                <span class="badge">${escapeHtml(catMap[catId] || '未分類')}</span>
+                ${statusBadgeHtml(tr)}
+                <div class="list-item-title" style="margin-top:4px;">${escapeHtml(tr.name)}</div>
+                <div class="small muted">スキル: ${escapeHtml(skillNameMap[tr.skillId] || '不明スキル')} ・ 期間: ${tr.startDate} 〜 ${tr.endDate}</div>
+              </div>
+              <span class="badge">${rate.toFixed(1)}%</span>
+            </div>
+            <div class="progress-bar"><div class="progress-fill" style="width:${Math.min(rate, 100)}%;"></div></div>
+          </div>`;
+      }).join('');
+
+      const tr = filtered.find(t => t.id === store.selectedAnalyticsId) || filtered[0];
+      const a = buildTrainingAnalytics(tr);
+
+      document.getElementById('analyticsTitle').textContent = tr.name;
+      document.getElementById('analyticsBadge').textContent = `${a.rate.toFixed(1)}%`;
+      document.getElementById('analyticsCoach').textContent = `コーチコメント：${a.coach}`;
+      document.getElementById('analyticsSummary').textContent =
+        `区分: ${catMap[skillCatMap[tr.skillId] || 'cat_uncategorized'] || '未分類'} ・ 累計 ${tr.currentPoints || 0} / ${tr.kpiTarget} ${tr.kpiUnit || 'pt'} ・ 記録回数 ${a.logCount}回`;
+
+      renderChart('chartRate', 'bar', ['達成率(%)'], [{
+        label: 'KPI達成率',
+        data: [Number(a.rate.toFixed(1))],
+        backgroundColor: ['#0f766e']
+      }], { scales: { y: { min: 0, suggestedMax: 120 } } });
+
+      renderChart('chartSeries', 'line', a.dates.length ? a.dates : ['記録なし'], [{
+        label: '実施数',
+        data: a.seriesCounts.length ? a.seriesCounts : [0],
+        borderColor: '#0f766e',
+        backgroundColor: 'rgba(15,118,110,0.15)',
+        tension: 0.25,
+        fill: true
+      }], { scales: { y: { min: 0, ticks: { stepSize: 1 } } } });
+
+      renderChart('chartPie', 'pie', a.pieLabels.length ? a.pieLabels : ['未記録'], [{
+        data: a.pieCounts.length ? a.pieCounts : [1],
+        backgroundColor: ['#0f766e', '#d97706', '#2563eb', '#7c3aed', '#db2777']
+      }]);
+    }
+    window.selectAnalytics = id => {
+      store.selectedAnalyticsId = id;
+      saveStore();
+      renderAnalytics();
+    };
+
+    // 5. 完了スキル表示画面
+    const completedCatSelect = document.getElementById('completedCategoryFilter');
+    completedCatSelect.addEventListener('change', () => {
+      store.completedCategoryFilter = completedCatSelect.value;
+      saveStore();
+      renderCompleted();
+    });
+
+    function renderCompletedRadar() {
+      const radarCard = document.getElementById('completedRadarCard');
+      const isFiltered = Boolean(completedCatSelect.value);
+      if (isFiltered) {
+        radarCard.style.display = 'none';
+        if (chartInstances.compRadarChart) {
+          chartInstances.compRadarChart.destroy();
+          delete chartInstances.compRadarChart;
+        }
+        return;
+      }
+      radarCard.style.display = 'block';
+
+      const skillCatMap = Object.fromEntries(store.skills.map(s => [s.id, s.categoryId || 'cat_uncategorized']));
+      const totalsByCat = {};
+      store.categories.forEach(c => { totalsByCat[c.id] = 0; });
+      store.trainings.forEach(tr => {
+        const catId = skillCatMap[tr.skillId] || 'cat_uncategorized';
+        if (!(catId in totalsByCat)) totalsByCat[catId] = 0;
+        totalsByCat[catId] += Number(tr.currentPoints || 0);
+      });
+
+      const labels = store.categories.map(c => c.name);
+      const values = store.categories.map(c => Number((totalsByCat[c.id] || 0).toFixed(1)));
+
+      renderChart('compRadarChart', 'radar', labels.length ? labels : ['未分類'], [{
+        label: '区分別KPI合計値',
+        data: values.length ? values : [0],
+        borderColor: '#0f766e',
+        backgroundColor: 'rgba(15, 118, 110, 0.22)',
+        pointBackgroundColor: '#0f766e'
+      }], {
+        scales: {
+          r: {
+            beginAtZero: true
+          }
+        }
+      });
+    }
+
+    function renderCompleted() {
+      const catMap = Object.fromEntries(store.categories.map(c => [c.id, c.name]));
+      const skillCatMap = Object.fromEntries(store.skills.map(s => [s.id, s.categoryId || 'cat_uncategorized']));
+      const skillNameMap = Object.fromEntries(store.skills.map(s => [s.id, s.name]));
+
+      completedCatSelect.innerHTML =
+        `<option value="">すべての区分（レーダーチャート表示）</option>` +
+        store.categories.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
+      if (store.completedCategoryFilter && store.categories.some(c => c.id === store.completedCategoryFilter)) {
+        completedCatSelect.value = store.completedCategoryFilter;
+      } else {
+        completedCatSelect.value = '';
+      }
+
+      renderCompletedRadar();
+
+      const allCompleted = store.trainings.filter(t => Boolean(t.completedAt) || t.status === 'completed');
+      const completedTrainings = allCompleted.filter(tr => {
+        const catId = skillCatMap[tr.skillId] || 'cat_uncategorized';
+        return !completedCatSelect.value || catId === completedCatSelect.value;
+      });
+
+      document.getElementById('completedCount').textContent = `${completedTrainings.length}件`;
+
+      const listEl = document.getElementById('completedList');
+      const detailCard = document.getElementById('completedDetailCard');
+
+      if (!completedTrainings.length) {
+        listEl.innerHTML = `<div class="muted">該当する完了スキル・トレーニングはありません（KPI 100%超えで自動完了）。</div>`;
+        detailCard.style.display = 'none';
+        return;
+      }
+
+      if (!store.selectedCompletedId || !completedTrainings.some(t => t.id === store.selectedCompletedId)) {
+        store.selectedCompletedId = completedTrainings[0].id;
+      }
+
+      listEl.innerHTML = completedTrainings.map(tr => {
+        const catId = skillCatMap[tr.skillId] || 'cat_uncategorized';
+        const isActive = tr.id === store.selectedCompletedId;
+        return `
+          <div class="list-item selector-item ${isActive ? 'active' : ''}" onclick="selectCompleted('${tr.id}')">
+            <div class="list-item-head">
+              <div>
+                <span class="badge">${escapeHtml(catMap[catId] || '未分類')}</span>
+                <span class="badge badge-done">完了日: ${tr.completedAt}</span>
+                <div class="list-item-title" style="margin-top:4px;">${escapeHtml(skillNameMap[tr.skillId] || '不明スキル')}</div>
+                <div class="small muted">${escapeHtml(tr.name)}</div>
+              </div>
+              <span class="badge">${Number(tr.achievementRate || 0).toFixed(1)}%</span>
+            </div>
+          </div>`;
+      }).join('');
+
+      const tr = completedTrainings.find(t => t.id === store.selectedCompletedId);
+      if (!tr) return;
+      detailCard.style.display = 'block';
+      document.getElementById('compTrainingId').value = tr.id;
+      document.getElementById('compSkillName').textContent = skillNameMap[tr.skillId] || '不明スキル';
+      document.getElementById('compTrainingName').textContent = tr.name;
+      document.getElementById('compMeta').textContent =
+        `区分: ${catMap[skillCatMap[tr.skillId] || 'cat_uncategorized'] || '未分類'} / 完了日: ${tr.completedAt} / KPI: ${tr.currentPoints || 0} / ${tr.kpiTarget} ${tr.kpiUnit || 'pt'}`;
+
+      const comp = store.completions[tr.id] || { reflection: '', ideas: [] };
+      document.getElementById('compReflection').value = comp.reflection || '';
+      store.tempIdeas = Array.isArray(comp.ideas) ? [...comp.ideas] : [];
+      renderCompIdeas();
+
+      const a = buildTrainingAnalytics(tr);
+      renderChart('compChartRate', 'bar', ['達成率(%)'], [{
+        label: 'KPI達成率',
+        data: [Number(a.rate.toFixed(1))],
+        backgroundColor: ['#15803d']
+      }], { scales: { y: { min: 0, suggestedMax: 120 } } });
+
+      renderChart('compChartSeries', 'line', a.dates.length ? a.dates : ['記録なし'], [{
+        label: '実施数',
+        data: a.seriesCounts.length ? a.seriesCounts : [0],
+        borderColor: '#15803d',
+        tension: 0.25
+      }], { scales: { y: { min: 0, ticks: { stepSize: 1 } } } });
+
+      renderChart('compChartPie', 'pie', a.pieLabels.length ? a.pieLabels : ['未記録'], [{
+        data: a.pieCounts.length ? a.pieCounts : [1],
+        backgroundColor: ['#15803d', '#0f766e', '#d97706', '#2563eb']
+      }]);
+    }
+
+    window.selectCompleted = id => {
+      store.selectedCompletedId = id;
+      saveStore();
+      renderCompleted();
+    };
+
+    function renderCompIdeas() {
+      const el = document.getElementById('compIdeaList');
+      if (!store.tempIdeas.length) {
+        el.innerHTML = `<div class="small muted">活用案・追加トレーニングは未登録です。</div>`;
+        return;
+      }
+      el.innerHTML = store.tempIdeas.map((idea, i) => `
+        <div class="list-item list-item-head">
+          <span class="small">${escapeHtml(idea)}</span>
+          <button class="btn-danger btn-sm" type="button" onclick="removeCompIdea(${i})">削除</button>
+        </div>`).join('');
+    }
+    window.removeCompIdea = idx => {
+      store.tempIdeas.splice(idx, 1);
+      renderCompIdeas();
+    };
+
+    document.getElementById('btnAddIdea').addEventListener('click', () => {
+      const inp = document.getElementById('compIdeaInput');
+      const v = inp.value.trim();
+      if (!v) return;
+      store.tempIdeas.push(v);
+      inp.value = '';
+      renderCompIdeas();
+    });
+
+    document.getElementById('completionForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const id = document.getElementById('compTrainingId').value;
+      store.completions[id] = {
+        trainingId: id,
+        reflection: document.getElementById('compReflection').value.trim(),
+        ideas: [...store.tempIdeas]
+      };
+      saveStore();
+      showToast('考察と活用案を保存しました');
+    });
+
+    document.getElementById('btnReopenTraining').addEventListener('click', () => {
+      const id = document.getElementById('compTrainingId').value;
+      const tr = store.trainings.find(t => t.id === id);
+      if (!tr) return;
+      if (!confirm('完了状態を取り消しますか？')) return;
+      tr.status = 'active';
+      tr.completedAt = null;
+      tr.manualCompleted = true;
+      saveStore();
+      renderAll();
+      showToast('完了を取り消しました');
+    });
+
+    // データ管理（JSON入出力・サンプル）
+    const dataDialog = document.getElementById('dataDialog');
+    document.getElementById('btnDataMenu').addEventListener('click', () => dataDialog.showModal());
+    document.getElementById('closeDataDialog').addEventListener('click', () => dataDialog.close());
+
+    document.getElementById('btnExportJson').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(store, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `skillbox-backup-${todayStr()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('JSONをエクスポートしました');
+    });
+
+    document.getElementById('importJsonInput').addEventListener('change', async e => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      if (!confirm('現在のデータをバックアップJSONで上書き復元しますか？')) {
+        e.target.value = '';
+        return;
+      }
+      try {
+        const parsed = JSON.parse(await file.text());
+        store = migrateStore(parsed);
+        recalculateAll();
+        renderAll();
+        dataDialog.close();
+        showToast('JSONから復元しました');
+      } catch (err) {
+        showToast('JSONの読み込みに失敗しました');
+      }
+      e.target.value = '';
+    });
+
+    document.getElementById('btnSeedSample').addEventListener('click', () => {
+      if (store.skills.some(s => s.isSample)) return showToast('サンプルは既に投入されています');
+      const catId = 'cat_sample_tech';
+      if (!store.categories.some(c => c.id === catId)) {
+        store.categories.push({ id: catId, name: '技術・設計', isSample: true });
+      }
+      const skillId = 'skill_sample_1';
+      store.skills.unshift({
+        id: skillId,
+        categoryId: catId,
+        name: 'SQLチューニング',
+        evidence: '公式ドキュメント・社内DBレビュー',
+        content: '複合インデックスの順序とEXPLAIN ANALYZEの読み解き',
+        isSample: true
+      });
+      const trId = 'trn_sample_1';
+      const start = new Date();
+      start.setDate(start.getDate() - 4);
+      const end = new Date();
+      end.setDate(end.getDate() + 10);
+      store.trainings.unshift({
+        id: trId,
+        skillId,
+        name: 'クエリ改善100ptチャレンジ',
+        purpose: '遅いSQLのボトルネックを即座に特定する',
+        kpiTarget: 100,
+        kpiUnit: 'pt',
+        startDate: start.toISOString().slice(0, 10),
+        endDate: end.toISOString().slice(0, 10),
+        contents: [
+          { id: 'cnt_s1', label: 'EXPLAIN読解', points: 25 },
+          { id: 'cnt_s2', label: 'インデックス検証', points: 35 }
+        ],
+        relatedIds: [],
+        status: 'active',
+        completedAt: null,
+        isSample: true
+      });
+      store.trainingLogs.unshift(
+        { id: 'log_s1', trainingId: trId, contentId: 'cnt_s1', contentLabel: 'EXPLAIN読解', points: 25, date: start.toISOString().slice(0, 10), time: '08:10', isSample: true },
+        { id: 'log_s2', trainingId: trId, contentId: 'cnt_s2', contentLabel: 'インデックス検証', points: 35, date: todayStr(), time: '07:45', isSample: true }
+      );
+      recalculateAll();
+      renderAll();
+      dataDialog.close();
+      showToast('サンプルデータを投入しました');
+    });
+
+    document.getElementById('btnClearSample').addEventListener('click', () => {
+      if (!confirm('サンプルデータを削除しますか？')) return;
+      store.categories = store.categories.filter(c => !c.isSample);
+      store.skills = store.skills.filter(s => !s.isSample);
+      store.trainings = store.trainings.filter(t => !t.isSample);
+      store.trainingLogs = store.trainingLogs.filter(l => !l.isSample);
+      recalculateAll();
+      renderAll();
+      dataDialog.close();
+      showToast('サンプルデータを削除しました');
+    });
+
+    document.getElementById('btnWipeAll').addEventListener('click', () => {
+      if (!confirm('全データを完全に削除しますか？事前にJSONエクスポートを推奨します。')) return;
+      store = defaultStore();
+      saveStore();
+      resetSkillForm();
+      resetTrainingForm();
+      renderAll();
+      dataDialog.close();
+      showToast('全データを削除しました');
+    });
+
+    function renderAll(preferredSkillId = '') {
+      const currentTrainingId = document.getElementById('trainingId').value;
+      const selectedRelated = [...document.querySelectorAll('#relatedTrainingsEditor .rel-check:checked')].map(c => c.value);
+      populateTrainingFormOptions(currentTrainingId, selectedRelated, preferredSkillId);
+
+      renderSkills();
+      renderTrainings(preferredSkillId);
+      renderLogs();
+      renderAnalytics();
+      renderCompleted();
+    }
+
+    // 初期化
+    document.getElementById('logDate').value = todayStr();
+    document.getElementById('logTime').value = nowTimeStr();
+    resetTrainingForm();
+    recalculateAll();
+    renderAll();
+  </script>
+</body>
+</html>
