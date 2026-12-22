@@ -314,7 +314,7 @@
 
   <main class="main">
     <!-- 1. スキル登録・管理 -->
-    <section class="view active" id="view-skills">
+    <section class="view" id="view-skills">
       <div class="card">
         <div class="card-title">
           <span>スキル登録・編集</span>
@@ -422,8 +422,8 @@
       </div>
     </section>
 
-    <!-- 3. トレーニング記録 -->
-    <section class="view" id="view-logs">
+    <!-- 3. トレーニング記録（初期画面） -->
+    <section class="view active" id="view-logs">
       <div class="card">
         <div class="card-title">期間フィルタ</div>
         <div class="chips" id="logFilterChips">
@@ -569,9 +569,9 @@
   </main>
 
   <nav class="bottom-nav">
-    <button class="nav-btn active" data-view="skills" type="button"><span>📘</span><span>スキル</span></button>
+    <button class="nav-btn" data-view="skills" type="button"><span>📘</span><span>スキル</span></button>
     <button class="nav-btn" data-view="trainings" type="button"><span>🏋️</span><span>育成</span></button>
-    <button class="nav-btn" data-view="logs" type="button"><span>⚡</span><span>記録</span></button>
+    <button class="nav-btn active" data-view="logs" type="button"><span>⚡</span><span>記録</span></button>
     <button class="nav-btn" data-view="analytics" type="button"><span>📊</span><span>分析</span></button>
     <button class="nav-btn" data-view="completed" type="button"><span>🏆</span><span>完了</span></button>
   </nav>
@@ -1306,7 +1306,7 @@
       canvas.classList.add('fallback-canvas');
       const ctx = canvas.getContext('2d');
       const w = canvas.width = canvas.clientWidth || 320;
-      const h = canvas.height = canvas.clientHeight || 220;
+      const h = canvas.height = 220;
       ctx.clearRect(0, 0, w, h);
       ctx.fillStyle = '#0f766e';
       ctx.font = '12px sans-serif';
