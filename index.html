@@ -189,6 +189,14 @@
       border: 1px solid #c9dcd7;
     }
 
+    .multi-training-box {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 10px;
+      background: #fafcfc;
+    }
+
     .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
     .chip {
       padding: 7px 12px;
@@ -446,15 +454,15 @@
             <input id="logTime" type="time" />
           </div>
         </div>
-        <div class="muted small">記録タイトルを選び、下の実施選択肢をタップすると即記録されます。▲▼でタイトルの並び順を変更できます。</div>
+        <div class="muted small">記録タイトル一覧のプルダウンから対象を選び、実施選択肢をタップすると即記録されます。</div>
       </div>
 
       <div class="card">
         <div class="card-title">
-          <span>記録タイトル一覧</span>
+          <label for="logTitleSelect" style="margin:0; font-size:1rem; font-weight:700;">記録タイトル一覧</label>
           <span class="small muted" id="logTitleCount">0件</span>
         </div>
-        <div id="logTitleList"></div>
+        <select id="logTitleSelect"></select>
       </div>
 
       <div class="card" id="selectedTrainingActionCard">
@@ -689,7 +697,7 @@
         trainingOrder: [],
         trainingLogs: [],
         completions: {},
-        selectedLogTrainingId: null,
+        selectedLogTrainingId: '',
         selectedAnalyticsId: null,
         analyticsCategoryFilter: '',
         analyticsStatusFilter: 'all',
@@ -727,7 +735,7 @@
         trainingOrder: Array.isArray(raw.trainingOrder) ? raw.trainingOrder : [],
         trainingLogs: Array.isArray(raw.trainingLogs) ? raw.trainingLogs : [],
         completions: raw.completions && typeof raw.completions === 'object' ? raw.completions : {},
-        selectedLogTrainingId: typeof raw.selectedLogTrainingId === 'string' ? raw.selectedLogTrainingId : null,
+        selectedLogTrainingId: typeof raw.selectedLogTrainingId === 'string' ? raw.selectedLogTrainingId : '',
         analyticsCategoryFilter: typeof raw.analyticsCategoryFilter === 'string' ? raw.analyticsCategoryFilter : '',
         analyticsStatusFilter: typeof raw.analyticsStatusFilter === 'string' ? raw.analyticsStatusFilter : 'all',
         completedCategoryFilter: typeof raw.completedCategoryFilter === 'string' ? raw.completedCategoryFilter : '',
@@ -1139,7 +1147,7 @@
       store.trainings = store.trainings.filter(t => t.id !== id);
       store.trainingOrder = (store.trainingOrder || []).filter(tid => tid !== id);
       store.trainingLogs = store.trainingLogs.filter(l => l.trainingId !== id);
-      if (store.selectedLogTrainingId === id) store.selectedLogTrainingId = null;
+      if (store.selectedLogTrainingId === id) store.selectedLogTrainingId = '';
       delete store.completions[id];
       saveStore();
       renderAll();
@@ -1224,13 +1232,14 @@
       showToast('タイトルの並び順を更新しました');
     };
 
-    window.selectLogTraining = id => {
-      store.selectedLogTrainingId = id;
+    // 3. トレーニング記録
+    const logTitleSelect = document.getElementById('logTitleSelect');
+    logTitleSelect.addEventListener('change', () => {
+      store.selectedLogTrainingId = logTitleSelect.value || '';
       saveStore();
       renderLogs();
-    };
+    });
 
-    // 3. トレーニング記録
     document.querySelectorAll('#logFilterChips .chip').forEach(ch => {
       ch.addEventListener('click', () => {
         store.logFilter = ch.dataset.filter;
@@ -1252,7 +1261,6 @@
         date,
         time
       });
-      store.selectedLogTrainingId = trainingId;
       const before = store.trainings.find(t => t.id === trainingId)?.completedAt;
       recalculateAll(trainingId);
       const after = store.trainings.find(t => t.id === trainingId)?.completedAt;
@@ -1304,6 +1312,30 @@
       showToast('記録を削除しました');
     };
 
+    function renderQuickButtonsHtml(tr, skillMap) {
+      const contents = tr.contents && tr.contents.length
+        ? tr.contents
+        : [{ id: 'default', label: '実施', points: 10 }];
+      const rate = Number(tr.achievementRate || 0);
+      return `
+        <div class="list-item-head">
+          <div>
+            ${statusBadgeHtml(tr)}
+            <span class="badge">${escapeHtml(skillMap[tr.skillId] || '不明スキル')}</span>
+            <div class="list-item-title" style="margin-top:4px;">${escapeHtml(tr.name)}</div>
+            <div class="small muted">KPI: ${tr.currentPoints || 0} / ${tr.kpiTarget} ${escapeHtml(tr.kpiUnit || 'pt')} (${rate.toFixed(1)}%)</div>
+          </div>
+          <span class="badge">${rate.toFixed(1)}%</span>
+        </div>
+        <div class="quick-tap-grid">
+          ${contents.map(c => `
+            <button class="quick-tap-btn" type="button" onclick="quickRecord('${tr.id}','${c.id}','${escapeJs(c.label)}',${c.points})">
+              <strong>${escapeHtml(c.label)}</strong>
+              <span class="small muted">+${c.points} ${escapeHtml(tr.kpiUnit || 'pt')}</span>
+            </button>`).join('')}
+        </div>`;
+    }
+
     function renderLogs() {
       const filter = store.logFilter || 'active';
       document.querySelectorAll('#logFilterChips .chip').forEach(x => x.classList.toggle('active', x.dataset.filter === filter));
@@ -1318,45 +1350,48 @@
         return true;
       });
 
+      const selectedId = store.selectedLogTrainingId || '';
+      const validSelectedId = filteredTrainings.some(t => t.id === selectedId) ? selectedId : '';
+      if (validSelectedId !== selectedId) {
+        store.selectedLogTrainingId = validSelectedId;
+      }
+
+      logTitleSelect.innerHTML =
+        `<option value="">すべて表示（${filteredTrainings.length}件）</option>` +
+        filteredTrainings.map(tr =>
+          `<option value="${tr.id}">${escapeHtml(tr.name)}（${escapeHtml(skillMap[tr.skillId] || '不明スキル')}）</option>`
+        ).join('');
+      logTitleSelect.value = validSelectedId;
+
       document.getElementById('logTitleCount').textContent = `${filteredTrainings.length}件`;
-      const titleListEl = document.getElementById('logTitleList');
+
       const quickEl = document.getElementById('quickRecordList');
       const selTitleEl = document.getElementById('selectedTrainingTitle');
       const selBadgeEl = document.getElementById('selectedTrainingBadge');
       const selMetaEl = document.getElementById('selectedTrainingMeta');
 
       if (!filteredTrainings.length) {
-        titleListEl.innerHTML = `<div class="muted">該当する記録タイトルがありません。フィルタを切り替えてください。</div>`;
         selTitleEl.textContent = '実施選択肢';
         selBadgeEl.textContent = '-';
         selMetaEl.textContent = '';
-        quickEl.innerHTML = `<div class="muted">対象タイトルを選択すると実施選択肢が表示されます。</div>`;
-      } else {
-        if (!store.selectedLogTrainingId || !filteredTrainings.some(t => t.id === store.selectedLogTrainingId)) {
-          store.selectedLogTrainingId = filteredTrainings[0].id;
-        }
-
-        titleListEl.innerHTML = filteredTrainings.map((tr, i) => {
-          const isSelected = tr.id === store.selectedLogTrainingId;
-          const rate = Number(tr.achievementRate || 0);
-          return `
-            <div class="list-item selector-item ${isSelected ? 'active' : ''}" onclick="selectLogTraining('${tr.id}')">
-              <div class="list-item-head">
-                <div>
-                  ${statusBadgeHtml(tr)}
-                  <span class="badge">${escapeHtml(skillMap[tr.skillId] || '不明スキル')}</span>
-                  <div class="list-item-title" style="margin-top:4px;">${escapeHtml(tr.name)}</div>
-                  <div class="small muted">${tr.currentPoints || 0} / ${tr.kpiTarget} ${escapeHtml(tr.kpiUnit || 'pt')} (${rate.toFixed(1)}%)</div>
-                </div>
-                <div class="sort-controls" onclick="event.stopPropagation()">
-                  <button class="btn-ghost sort-btn" type="button" ${i === 0 ? 'disabled' : ''} onclick="moveTrainingOrder('${tr.id}', -1)" title="上へ">▲</button>
-                  <button class="btn-ghost sort-btn" type="button" ${i === filteredTrainings.length - 1 ? 'disabled' : ''} onclick="moveTrainingOrder('${tr.id}', 1)" title="下へ">▼</button>
-                </div>
+        quickEl.innerHTML = `<div class="muted">該当する記録タイトルがありません。フィルタを切り替えてください。</div>`;
+      } else if (!validSelectedId) {
+        selTitleEl.textContent = '実施選択肢（すべて表示）';
+        selBadgeEl.textContent = `${filteredTrainings.length}件`;
+        selMetaEl.textContent = 'プルダウンで個別タイトルを選ぶと、そのトレーニングだけに絞り込めます。';
+        quickEl.innerHTML = filteredTrainings.map((tr, i) => `
+          <div class="multi-training-box">
+            <div class="row" style="justify-content:space-between; margin-bottom:6px;">
+              <span class="small muted">#${i + 1}</span>
+              <div class="sort-controls">
+                <button class="btn-ghost sort-btn" type="button" ${i === 0 ? 'disabled' : ''} onclick="moveTrainingOrder('${tr.id}', -1)" title="上へ">▲</button>
+                <button class="btn-ghost sort-btn" type="button" ${i === filteredTrainings.length - 1 ? 'disabled' : ''} onclick="moveTrainingOrder('${tr.id}', 1)" title="下へ">▼</button>
               </div>
-            </div>`;
-        }).join('');
-
-        const activeTr = filteredTrainings.find(t => t.id === store.selectedLogTrainingId) || filteredTrainings[0];
+            </div>
+            ${renderQuickButtonsHtml(tr, skillMap)}
+          </div>`).join('');
+      } else {
+        const activeTr = filteredTrainings.find(t => t.id === validSelectedId) || filteredTrainings[0];
         const contents = activeTr.contents && activeTr.contents.length
           ? activeTr.contents
           : [{ id: 'default', label: '実施', points: 10 }];
